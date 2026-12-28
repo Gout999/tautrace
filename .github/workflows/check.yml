@@ -30,3 +30,5 @@ jobs:
           name: TauTrace-offline
           path: _build/TauTrace.html
           if-no-files-found: error
+      - name: Check large traces and report throughput without a timing gate
+        run: node scripts/benchmark.mjs
