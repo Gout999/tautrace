@@ -21,6 +21,13 @@ pub(all) struct Estimate {
   terms : Int32
 }
 
+type Meter
+pub fn Meter::allan(Self) -> Estimate? raise TraceError
+pub fn Meter::gap(Self) -> Unit
+pub fn Meter::hadamard(Self) -> Estimate? raise TraceError
+pub fn Meter::new(Int32) -> Self raise TraceError
+pub fn Meter::push(Self, Double) -> Unit raise TraceError
+
 // Type aliases
 
 // Traits
