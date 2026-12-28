@@ -23,3 +23,10 @@ jobs:
         run: |
           moon build bridge --target js --release
           node scripts/check-bridge.mjs
+      - name: Bundle the offline demonstration
+        run: node scripts/demo.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TauTrace-offline
+          path: _build/TauTrace.html
+          if-no-files-found: error

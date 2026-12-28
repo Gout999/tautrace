@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'">
+<title>TauTrace · 感應器穩定度分析</title>
+<style>
+:root{--ink:#122c43;--muted:#506579;--line:#d4dfe6;--blue:#0053bc;--rust:#b4451d;--soft:#eaf1fa}
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6f8;color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"PingFang TC","Segoe UI",sans-serif}
+header,main{width:min(1100px,94%);margin:auto}
+header,section,.bar,.tools,.group,footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{padding:23px 0 19px;border-bottom:1px solid var(--line)}
+.brand{font-size:24px;font-weight:750;letter-spacing:-1px;display:flex;gap:9px;align-items:center}
+.sm,footer,small{font-size:13px;color:var(--muted)}
+h1{font-size:clamp(25px,3.3vw,39px);letter-spacing:-1px;line-height:1.25;margin:0 0 8px}
+h2{font-size:17px;margin:0}
+p{margin:0}
+section{margin:25px 0 20px}
+main>section p{color:var(--muted)}
+button,select,input,textarea{font:inherit;border:1px solid #bacbd8;border-radius:7px;color:var(--ink);background:white;padding:8px 12px}
+button,select{cursor:pointer}
+button:hover,select:hover{border-color:var(--blue)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #61b8ff}
+.primary,button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:white}
+.primary{background:var(--blue);border-color:var(--blue)}
+.tools{margin-bottom:16px}
+.box,details{background:white;border:1px solid var(--line);border-radius:14px;padding:20px 23px;margin:14px 0}
+#metrics{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+#metrics>div{padding:16px 19px;border-top:3px solid var(--ink);background:white;border-radius:3px 3px 10px 10px}
+#metrics>div:nth-child(2){border-color:var(--blue);color:var(--blue)}
+#metrics>div:nth-child(3){border-color:var(--rust);color:var(--rust)}
+#metrics b{font:600 clamp(20px,3.3vw,34px)/1.45 ui-monospace,monospace;display:block;letter-spacing:-1.3px}
+#metrics span{font-weight:600;font-size:14px}
+#metrics small{display:block}
+#plot{display:block;width:100%;height:210px;margin:8px 0 2px}
+.legend{color:var(--blue);font-size:14px}
+#insight{font-size:15px;padding:12px 16px;background:var(--soft);border-radius:7px}
+#insight:before{content:"↳";color:var(--blue);font-weight:bold;margin-right:10px}
+table{font-size:14px;width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+th,td{padding:10px 12px;border-bottom:1px solid #e1e9ee}
+th{font-weight:500;color:var(--muted);font-size:13px}
+td:nth-child(3){color:var(--blue);font-weight:650}
+td:nth-child(4){color:var(--rust)}
+td:first-child,th:first-child{text-align:left}
+tr.current{background:#edf5fe}
+.scroller{overflow-x:auto;margin:10px -6px}
+footer{padding:10px 0 28px}
+summary{font-weight:600;cursor:pointer}
+textarea{width:100%;font:14px/1.55 ui-monospace,monospace;margin:10px 0}
+#err{color:#a12612;margin:8px 0}
+#period{width:86px}
+label{display:flex;gap:8px;align-items:center}
+@media(max-width:670px){#metrics{grid-template-columns:1fr 1fr;gap:8px}#metrics>div:first-child{grid-column:1/-1;display:flex;align-items:center;gap:12px;flex-wrap:wrap}#metrics>div{padding:11px}.box,details{padding:14px}header{padding:14px 0}.sm{font-size:12px}.group{gap:5px}button,select{padding:7px 9px;font-size:14px}#period{width:72px}#metrics span{font-size:13px}}
+</style>
+<header><div class="brand"><svg width="38" height="32" viewBox="0 0 38 32" aria-hidden="true"><path d="M1 17h6l4-10 5 19 4-12" stroke="#0053bc" stroke-width="3.6" fill="none"/><path d="M24 14l4-9 4 12h6" stroke="#ba491a" stroke-width="3.6" fill="none"/></svg>TauTrace</div><span class="sm">MoonBit  ·  離線分析  ·  0.1.0</span></header>
+<main>
+<section><div><h1>斷線後，感應器真係嘈咗？</h1><p>比較兩個處理缺失數據嘅方法。轉換樣本或平均時間，睇吓讀數有幾大分別。</p></div></section>
+<div class="tools">
+<div class="group" id="choices"><button data-src="gap" aria-pressed="true">斷線後重啟</button><button data-src="ramp" aria-pressed="false">線性漂移</button><button data-src="nist" aria-pressed="false">NIST 參考值</button></div>
+<div class="group"><label for="scale">平均時間 τ</label><select id="scale"></select><button id="custom">輸入 CSV</button></div>
+</div>
+<details id="panel"><summary>用自己嘅讀數測試</summary>
+<p class="sm">每行填取樣序號同讀數，用逗號分隔。漏咗嘅樣本請跳過對應序號，毋須補零。最多 50,000 行，資料只會喺本機處理。</p>
+<textarea id="csv" rows="6" aria-label="CSV"></textarea>
+<div class="bar"><label>每次取樣相隔 <input id="period" type="number" step="any" min="0" value="1"> 秒</label><button id="run" class="primary">分析數據</button></div><div role="alert" id="err"></div>
+</details>
+<div id="metrics" aria-live="polite"></div>
+<article class="box"><div class="bar"><h2 id="title">感應器讀數</h2><span class="legend" id="legend"></span></div>
+<svg id="plot" role="img" aria-label="感應器讀數及缺失區段"></svg><p id="insight"></p></article>
+<article class="box"><div class="bar"><h2>穩定度分析</h2><button id="save">匯出結果 CSV ↓</button></div>
+<div class="scroller"><table><thead><tr><th>時間 τ (秒)</th><th>每窗樣本 m</th><th>保留斷點 OADEV</th><th>直接拼接 OADEV</th><th>保留斷點 OHDEV</th><th>有效窗對</th></tr></thead><tbody id="body"></tbody></table></div>
+<p class="sm">OADEV 量度相鄰平均讀數之間嘅變化。OHDEV 用三個窗口消除線性漂移。兩者單位同輸入一致。橫線表示連續樣本不足。</p></article>
+<footer><span>TauTrace · 本頁由 MoonBit 計算，所有示例均可重現。</span><span>參考標準　NIST SP 1065 · 表 29–31</span></footer>
+</main>
+<script type="module">
+/*@@engine@@*/
+const el=id=>document.getElementById(id)
+const dataSets={
+  gap:[...Array.from({length:24},(_,i)=>[i,0]),...Array.from({length:24},(_,i)=>[32+i,100])],
+  ramp:Array.from({length:48},(_,i)=>[i,20+0.5*i]),
+  nist:[892,809,823,798,671,644,883,903,677].map((v,i)=>[i,v])
+}
+const fmt=x=> x==null?'—':x===0?'0':Math.abs(x)>99999||Math.abs(x)<0.0001?x.toExponential(4):String(+x.toPrecision(7))
+let source='',readings=[],kept,joined,exportRows
+function loadData(key){
+ const text=key==='custom'?el('csv').value:'tick,value\n'+dataSets[key].join('\n')
+ const period=key==='custom'?Number(el('period').value):1
+ if(text.length>4000000){el('err').textContent='輸入太長，請縮短至 4 MB 以下。';return}
+ const a=JSON.parse(measure(text,period,false)),b=JSON.parse(measure(text,period,true))
+ if(a.error||b.error){el('err').textContent=(a.error||b.error)+'  下方保留上一次成功分析。';return}
+ kept=a;joined=b;source=key
+ readings=text.trim().split(/\n/).map(v=>v.trim()).filter(v=>v && v!=='tick,value').map(v=>v.split(',').map(Number))
+ el('err').textContent='';el('csv').value=text;el('period').value=period;el('panel').open=false
+ document.querySelectorAll('[data-src]').forEach(t=>t.setAttribute('aria-pressed',String(t.dataset.src===key)))
+ el('scale').replaceChildren(...a.points.map((p,i)=>new Option(fmt(p.tau)+' 秒',i)))
+ el('title').textContent=({gap:'重啟前後各有一段穩定讀數',nist:'NBS 九點參考數據',ramp:'讀數每秒上升 0.5',custom:'自訂讀數'})[key]
+ el('legend').textContent=a.samples+' 個樣本  ·  '+a.segments+' 個連續區段'
+ render();plot()
+}
+function render(){
+ const i=+el('scale').value,p=kept.points[i],q=joined.points[i]
+ function metric(name,value,detail){return '<div><span>'+name+'</span><b>'+value+'</b><small>'+detail+'</small></div>'}
+ el('metrics').innerHTML=metric('平均時間',fmt(p.tau)+' s','每個窗口 '+p.factor+' 個讀數')+metric('保留斷點',fmt(p.allan?.value),(p.allan?.terms||0)+' 對連續窗口')+metric('直接拼接',fmt(q.allan?.value),(q.allan?.terms||0)+' 對窗口')
+ el('insight').textContent=!p.allan?'冇足夠連續讀數。試吓縮短平均時間，唔好將缺失值當成零。':source==='gap'?'兩段內嘅讀數都冇波動。直接拼接會將重啟時嘅跳變計入雜訊，多計 '+(q.allan.terms-p.allan.terms)+' 對跨斷點窗口。':source==='ramp'?'線性漂移令 OADEV 隨平均時間增加。OHDEV 可以抵消呢個趨勢，今次量到 '+fmt(p.hadamard?.value)+'。':source==='nist'?'NIST 表 30 列出 1 秒同 2 秒嘅 OADEV 分別為 91.22945 同 85.95287。可對照下表核實。':kept.segments>1?'跳過斷點後，排除咗 '+(q.allan.terms-p.allan.terms)+' 對跨段窗口。數值差異取決於缺口兩邊嘅讀數。':'取樣序號連續，兩種處理方法嘅結果一致。'
+ exportRows=kept.points.map((x,j)=>[x.tau,x.factor,x.allan?.value,joined.points[j].allan?.value,x.hadamard?.value,x.allan?.terms])
+ el('body').innerHTML=exportRows.map((row,j)=>'<tr class="'+(i===j?'current':'')+'">'+row.map(x=>'<td>'+fmt(x)+'</td>').join('')+'</tr>').join('')
+}
+function plot(){
+ const svg=el('plot'),w=Math.max(270,svg.clientWidth),h=210,L=w<450?63:80,R=w-26,B=174
+ svg.setAttribute('viewBox','0 0 '+w+' '+h)
+ let lo=Infinity,hi=-Infinity;for(const [,v] of readings){lo=Math.min(lo,v);hi=Math.max(hi,v)}
+ const start=readings[0][0],end=readings.at(-1)[0],s=Math.max(Math.abs(lo),Math.abs(hi),1e-300)
+ const x=t=>L+(R-L)*(t-start)/(end-start),y=v=>lo===hi?95:B-145*(v/s-lo/s)/(hi/s-lo/s)
+ let html='',path='',dots='',breaks=0
+ const line=(a,b,c,d,color)=>'<path d="M'+a+' '+b+' L'+c+' '+d+'" stroke="'+color+'" fill="none"/>'
+ const label=(x,y,v,anchor='middle',color='#506579')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'" font-size="11" font-family="ui-monospace,monospace" fill="'+color+'">'+v+'</text>'
+ for(let j=0;j<=(lo===hi?0:4);j++){
+   const v=(lo/s*(1-j/4)+hi/s*j/4)*s
+   html+=line(L,y(v),R,y(v),'#e1e9ee')+label(L-9,y(v)+4,fmt(+v.toPrecision(4)),'end')
+ }
+ for(let j=0;j<readings.length;j++){
+   let [t,v]=readings[j],a=x(t),b=y(v),gap=j>0&&t-readings[j-1][0]>1
+   if(gap && breaks++<100){
+     const before=x(readings[j-1][0]),delta=a-before
+     html+='<rect x="'+before+'" y="16" width="'+delta+'" height="166" fill="#ffefe5"/>'
+     if(delta>68) html+=label(before+delta/2,98,'漏 '+(t-readings[j-1][0]-1)+' 點','middle','#a9411c')
+   }
+   path+=(j===0||gap?'M':'L')+a.toFixed(2)+' '+b.toFixed(2)
+   if(readings.length<160 || (gap && breaks<100))dots+='<circle cx="'+a+'" cy="'+b+'" r="3" fill="white" stroke="#0053bc" stroke-width="1.7"/>'
+ }
+ html+='<path d="'+path+'" fill="none" stroke="#0053bc" stroke-width="2.4" stroke-linejoin="round"/>'+dots
+ svg.innerHTML=html+label(L,201,start,'start')+label((L+R)/2,201,'取樣序號')+label(R,201,end,'end')
+}
+el('scale').onchange=render
+el('custom').onclick=()=>{el('panel').open=true;el('csv').focus()}
+el('run').onclick=()=>loadData('custom')
+for(const b of document.querySelectorAll('[data-src]'))b.onclick=()=>loadData(b.dataset.src)
+el('save').onclick=()=>{
+ const link=document.createElement('a')
+ link.href=URL.createObjectURL(new Blob(['tau_s,m,oadev,joined_oadev,ohdev,terms\n'+exportRows.map(x=>x.join(',')).join('\n')+'\n'],{type:'text/csv'}))
+ link.download='tautrace.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+}
+window.addEventListener('resize',plot)
+loadData('gap')
+</script></html>
