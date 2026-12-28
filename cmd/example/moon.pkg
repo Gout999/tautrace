@@ -1,0 +1,5 @@
+import {
+  "Gout999/tautrace",
+}
+
+pkgtype(kind: "executable")

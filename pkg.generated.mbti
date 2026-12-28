@@ -1,0 +1,24 @@
+// Generated file, DON'T EDIT IT
+package "Gout999/tautrace"
+
+// Values
+pub fn oadev(Array[Double], Int32) -> Estimate? raise TraceError
+
+// Errors
+#derive(Eq)
+pub(all) suberror TraceError {
+  InvalidFactor(Int32)
+  NonFiniteInput(Int32)
+  ArithmeticOverflow
+}
+
+// Types and methods
+#derive(Eq)
+pub(all) struct Estimate {
+  value : Double
+  terms : Int32
+}
+
+// Type aliases
+
+// Traits
