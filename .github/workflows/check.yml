@@ -1,0 +1,17 @@
+name: Verify
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
+      - run: moon version --all
+      - run: moon fmt && git diff --exit-code
+      - run: moon check --deny-warn
+      - run: moon build --release
+      - run: moon test --target wasm,js,native,wasm-gc
+      - run: moon run cmd/example
