@@ -1,21 +1,30 @@
 // Generated file, DON'T EDIT IT
 package "Gout999/tautrace"
 
+import {
+  "moonbitlang/core/json",
+}
+
 // Values
 pub fn oadev(Array[Double], Int32) -> Estimate? raise TraceError
 
 pub fn ohdev(Array[Double], Int32) -> Estimate? raise TraceError
 
+pub fn trace(Array[Sample], Double, Array[Int32]) -> Report raise TraceError
+
 // Errors
-#derive(Eq)
+#derive(Eq, @json.ToJson)
 pub(all) suberror TraceError {
   InvalidFactor(Int32)
+  InvalidPeriod
+  OutOfOrder(Int32)
+  InvalidRow(Int32)
   NonFiniteInput(Int32)
   ArithmeticOverflow
 }
 
 // Types and methods
-#derive(Eq)
+#derive(Eq, @json.ToJson)
 pub(all) struct Estimate {
   value : Double
   terms : Int32
@@ -27,6 +36,27 @@ pub fn Meter::gap(Self) -> Unit
 pub fn Meter::hadamard(Self) -> Estimate? raise TraceError
 pub fn Meter::new(Int32) -> Self raise TraceError
 pub fn Meter::push(Self, Double) -> Unit raise TraceError
+
+#derive(Eq, @json.ToJson)
+pub(all) struct Point {
+  factor : Int32
+  tau : Double
+  allan : Estimate?
+  hadamard : Estimate?
+}
+
+#derive(Eq, @json.ToJson)
+pub(all) struct Report {
+  samples : Int32
+  segments : Int32
+  points : Array[Point]
+}
+
+#derive(Eq, @json.ToJson)
+pub(all) struct Sample {
+  tick : Int32
+  value : Double
+}
 
 // Type aliases
 

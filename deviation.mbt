@@ -1,6 +1,6 @@
 ///|
 /// An estimate and the number of overlapping terms that contributed to it.
-#derive(Eq)
+#derive(Eq, ToJson)
 pub(all) struct Estimate {
   value : Double
   terms : Int32
@@ -8,9 +8,12 @@ pub(all) struct Estimate {
 
 ///|
 /// Estimators expect finite data on a regular sample grid.
-#derive(Eq)
+#derive(Eq, ToJson)
 pub(all) suberror TraceError {
   InvalidFactor(Int32)
+  InvalidPeriod
+  OutOfOrder(Int32)
+  InvalidRow(Int32)
   NonFiniteInput(Int32)
   ArithmeticOverflow
 }
