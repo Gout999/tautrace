@@ -4,6 +4,8 @@ package "Gout999/tautrace"
 // Values
 pub fn oadev(Array[Double], Int32) -> Estimate? raise TraceError
 
+pub fn ohdev(Array[Double], Int32) -> Estimate? raise TraceError
+
 // Errors
 #derive(Eq)
 pub(all) suberror TraceError {
