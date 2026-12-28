@@ -15,3 +15,7 @@ jobs:
       - run: moon build --release
       - run: moon test --target wasm,js,native,wasm-gc
       - run: moon run cmd/example
+      - name: Smoke-test the command against a gap
+        run: |
+          moon run cmd/measure -- 1 "$(cat examples/gap.csv)" > /tmp/output.json
+          python3 -c 'import json; r=json.load(open("/tmp/output.json")); assert r["segments"]==2 and r["points"][0]["allan"]=={"value":0,"terms":4} and "allan" not in r["points"][1]'

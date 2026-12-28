@@ -8,9 +8,13 @@ import {
 // Values
 pub fn oadev(Array[Double], Int32) -> Estimate? raise TraceError
 
+pub fn octaves(Int32) -> Array[Int32]
+
 pub fn ohdev(Array[Double], Int32) -> Estimate? raise TraceError
 
 pub fn phase_to_rates(Array[Sample], Double) -> Array[Sample] raise TraceError
+
+pub fn read_ticks(String) -> Array[Sample] raise TraceError
 
 pub fn trace(Array[Sample], Double, Array[Int32]) -> Report raise TraceError
 
