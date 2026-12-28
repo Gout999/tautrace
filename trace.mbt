@@ -34,21 +34,7 @@ pub fn trace(
   seconds : Double,
   factors : Array[Int32],
 ) -> Report raise TraceError {
-  if !seconds.is_finite() || seconds <= 0.0 {
-    raise InvalidPeriod
-  }
-  let mut segments = 0
-  for i, s in data {
-    if s.tick < 0 || (i > 0 && s.tick <= data[i - 1].tick) {
-      raise OutOfOrder(i)
-    }
-    if !s.value.is_finite() {
-      raise NonFiniteInput(i)
-    }
-    if i == 0 || s.tick - data[i - 1].tick > 1 {
-      segments += 1
-    }
-  }
+  let segments = validate(data, seconds)
   let points = []
   for factor in factors {
     if factor < 1 || factor > 1000000 {
@@ -77,4 +63,48 @@ pub fn trace(
     })
   }
   { samples: data.length(), segments, points, }
+}
+
+///|
+fn validate(data : Array[Sample], seconds : Double) -> Int32 raise TraceError {
+  if !seconds.is_finite() || seconds <= 0.0 {
+    raise InvalidPeriod
+  }
+  let mut segments = 0
+  for i, s in data {
+    if s.tick < 0 || (i > 0 && s.tick <= data[i - 1].tick) {
+      raise OutOfOrder(i)
+    }
+    if !s.value.is_finite() {
+      raise NonFiniteInput(i)
+    }
+    if i == 0 || s.tick - data[i - 1].tick > 1 {
+      segments += 1
+    }
+  }
+  segments
+}
+
+///|
+/// Differentiate adjacent clock time errors (seconds) to fractional frequency.
+/// The output tick labels the start of the observed interval. Never infer
+/// an average rate over a missing tick. Isolated observations produce no rate.
+pub fn phase_to_rates(
+  offsets : Array[Sample],
+  seconds : Double,
+) -> Array[Sample] raise TraceError {
+  ignore(validate(offsets, seconds))
+  let out = []
+  for i in 1..<offsets.length() {
+    let from = offsets[i - 1]
+    let to = offsets[i]
+    if to.tick - from.tick == 1 {
+      let value = (to.value - from.value) / seconds
+      if !value.is_finite() {
+        raise ArithmeticOverflow
+      }
+      out.push({ tick: from.tick, value, })
+    }
+  }
+  out
 }

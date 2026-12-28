@@ -51,3 +51,32 @@ test "validate input even when there are too few samples" {
   let empty = @tautrace.trace([], 1.0, [1])
   assert_true(empty.segments == 0 && empty.points[0].allan is None)
 }
+
+///|
+test "no derivative crosses a missing interval" {
+  let xs : Array[@tautrace.Sample] = [
+    { tick: 1, value: 1.0, },
+    { tick: 2, value: 1.25, },
+    { tick: 5, value: 400.0, },
+    { tick: 6, value: 400.25, },
+    { tick: 7, value: 400.5, },
+    { tick: 10, value: 1.0, },
+  ]
+  let y = @tautrace.phase_to_rates(xs, 0.5)
+  assert_true(y.length() == 3 && y[0].tick == 1 && y[1].tick == 5)
+  assert_true(y[0].value == 0.5 && y[1].value == 0.5)
+  let p = @tautrace.trace(y, 0.5, [1])
+  assert_true(p.segments == 2 && p.points[0].allan.unwrap().terms == 1)
+}
+
+///|
+test "integrating rate then differentiating cancels the arbitrary epoch" {
+  let y = [892.0, 809.0, 823.0, 798.0, 671.0, 644.0, 883.0, 903.0, 677.0]
+  let offsets : Array[@tautrace.Sample] = [{ tick: 0, value: 42.0, }]
+  for i, v in y {
+    offsets.push({ tick: i + 1, value: offsets[i].value + v * 0.125, })
+  }
+  let rates = @tautrace.phase_to_rates(offsets, 0.125)
+  assert_true(rates.map(x => x.value) == y)
+  assert_true(@tautrace.phase_to_rates([], 1.0).is_empty())
+}
